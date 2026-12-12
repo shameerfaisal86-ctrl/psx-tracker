@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f3d2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PSX Tracker">
+<title>PSX Tracker</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f3d2e'/%3E%3Cpath d='M12 44l12-12 9 8 19-20' stroke='%237fd1a8' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f4f5f2;--card:#fff;--ink:#17201b;--mute:#6b746e;--line:#e3e6e1;--acc:#0f3d2e;--up:#16794a;--dn:#b3261e;--buy:#e3f4ea;--sell:#fde7e4;--warn:#fff3d6;--neu:#eef0ed}
+@media (prefers-color-scheme:dark){:root{--bg:#101412;--card:#191f1c;--ink:#e8ece9;--mute:#9aa39d;--line:#2a322e;--acc:#123b2c;--up:#6fd39b;--dn:#ff8a80;--buy:#163a28;--sell:#3d1c19;--warn:#3a3016;--neu:#232a26}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:16px}
+header{background:var(--acc);color:#fff;border-radius:16px;padding:18px;margin-bottom:16px}
+header h1{margin:0;font-size:18px;font-weight:600}
+header .sub{opacity:.8;font-size:12px;margin-top:2px}
+.kpis{display:flex;gap:18px;margin-top:14px;flex-wrap:wrap}
+.kpis span{display:block;font-size:11px;opacity:.75;text-transform:uppercase;letter-spacing:.5px}
+.kpis b{font-size:20px;font-variant-numeric:tabular-nums}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--mute);margin:22px 4px 8px;display:flex;justify-content:space-between;align-items:center}
+h2 button{font:inherit;text-transform:none;letter-spacing:0;font-size:13px;color:var(--up);background:none;border:0;padding:4px 0;cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.tk{font-weight:700;font-size:17px}.nm{color:var(--mute);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.grid span{display:block;font-size:11px;color:var(--mute)}.grid b{font-variant-numeric:tabular-nums}
+.watch{margin-top:10px;font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:8px}
+.pill{display:inline-block;margin-top:3px;font-size:12px;padding:3px 9px;border-radius:999px;white-space:nowrap;background:var(--neu)}
+.pill.buy{background:var(--buy);color:var(--up)}.pill.sell{background:var(--sell);color:var(--dn)}.pill.warn{background:var(--warn)}
+ul{list-style:none;margin:0;padding:0}
+li{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--mute);border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:14px}
+li.buy{border-left-color:var(--up)}li.sell,li.trim{border-left-color:var(--dn)}li.watch{border-left-color:#c99a1c}li.none{color:var(--mute)}
+.tbl{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:11px;color:var(--mute);font-weight:600;text-transform:uppercase}
+tr:last-child td{border-bottom:0}
+.num{text-align:right;font-variant-numeric:tabular-nums}.up{color:var(--up)}.dn{color:var(--dn)}small{color:var(--mute)}
+.edit{display:none}.edit.open{display:block}
+.edit .line{display:grid;grid-template-columns:70px 1fr 1fr;gap:8px;align-items:center;margin-bottom:8px}
+.edit input{width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.edit .hdr{font-size:11px;color:var(--mute);text-transform:uppercase}
+.edit .save{width:100%;margin-top:6px;font:inherit;font-weight:600;padding:10px;border:0;border-radius:10px;background:var(--acc);color:#fff}
+.note{font-size:13px;color:var(--mute);margin:6px 4px}
+footer{color:var(--mute);font-size:12px;text-align:center;margin:20px 0 8px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><p class="note">Loading…</p></div>
+<script>
+const KEY = 'psx-holdings';
+function loadHoldings(){ try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e){ return {}; } }
+function saveHoldings(h){ try { localStorage.setItem(KEY, JSON.stringify(h)); } catch(e){} }
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r2 = n => (Math.round(Number(n)*100)/100).toLocaleString('en-US',{maximumFractionDigits:2});
+const pct = x => (x>=0?'+':'') + Math.round(x*100) + '%';
+const money = n => 'Rs ' + Math.round(n).toLocaleString('en-US');
+const short = s => ({'Near buy zone':'Near buy','Above fair value':'Above FV','Buy zone':'Buy'}[s] || s);
+const tone = s => /Sell|Trim/.test(s) ? 'sell' : /Buy zone/.test(s) ? 'buy' : /Review|Near/.test(s) ? 'warn' : 'neutral';
+
+let DATA = null, editing = false;
+
+function compute(data, holdings){
+  const st = data.settings || {}, bands = st.bands || {high:.4,medium:.25,low:.15};
+  const rows = [], alerts = [];
+  for (const s of data.stocks){
+    const fv = s.fairValue, p = s.price;
+    const band = bands[s.conviction] ?? bands.medium;
+    const buyZone = fv*(st.buyRatio ?? .8), trim = fv*(1+band), second = fv*(1+band+(st.secondTranche ?? .15));
+    const h = holdings[s.ticker]; const held = h && h.shares > 0;
+    let signal = '';
+    if (fv>0 && p>0){
+      if (held){
+        if (p >= second){ signal='Sell 2nd tranche'; alerts.push({kind:'sell',text:`${s.ticker} at Rs ${r2(p)} is ${pct(p/fv-1)} above fair value Rs ${r2(fv)}. Sell the second tranche (level Rs ${r2(second)}).`}); }
+        else if (p >= trim){ signal='Trim'; alerts.push({kind:'trim',text:`${s.ticker} at Rs ${r2(p)} is above its trim level Rs ${r2(trim)} (fair value Rs ${r2(fv)}). Consider trimming.`}); }
+        else signal='Hold';
+        if (s.thesisFlag){ signal = signal==='Hold' ? 'Review thesis' : signal+' + Review'; alerts.push({kind:'watch',text:`${s.ticker} at Rs ${r2(p)} (fair value Rs ${r2(fv)}) has a thesis flag. Review the thesis.`}); }
+      } else if (s.shariah==='yes' && p <= buyZone){ signal='Buy zone'; alerts.push({kind:'buy',text:`${s.ticker} at Rs ${r2(p)} is in the buy zone (≤ Rs ${r2(buyZone)}, fair value Rs ${r2(fv)}).`}); }
+      else if (p <= buyZone*1.05) signal='Near buy zone';
+      else if (p > fv) signal='Above fair value';
+      else signal='Watch';
+    }
+    rows.push({...s, buyZone, trim, second, held, shares: held?h.shares:0, buyPrice: held?h.buyPrice:0, upside: p>0?fv/p-1:0, signal});
+  }
+  const order={sell:0,trim:1,buy:2,watch:3}; alerts.sort((a,b)=>order[a.kind]-order[b.kind]);
+  return {rows, alerts};
+}
+
+function render(){
+  const holdings = loadHoldings();
+  const {rows, alerts} = compute(DATA, holdings);
+  const held = rows.filter(r=>r.held), watch = rows.filter(r=>!r.held).sort((a,b)=>b.upside-a.upside);
+  let value=0, cost=0; held.forEach(r=>{ value+=r.shares*r.price; cost+=r.shares*r.buyPrice; });
+  const gain = value-cost;
+  const lastPrice = rows.map(r=>r.priceDate).filter(Boolean).sort().pop() || '';
+  const heldSet = held.map(r=>r.ticker).sort().join(','), alertSet = (DATA.held||[]).map(t=>t.toUpperCase()).sort().join(',');
+  const mismatch = held.length && heldSet !== alertSet;
+
+  const holdCards = held.map(r=>{
+    const g = r.buyPrice ? r.price/r.buyPrice-1 : 0;
+    return `<div class="card"><div class="row"><div><div class="tk">${esc(r.ticker)}</div><div class="nm">${esc(r.name)}</div></div><span class="pill ${tone(r.signal)}">${esc(r.signal)}</span></div>
+      <div class="grid"><div><span>Price</span><b>${r2(r.price)}</b></div><div><span>Fair value</span><b>${r2(r.fairValue)}</b></div>
+      <div><span>Your P/L</span><b class="${g>=0?'up':'dn'}">${r.buyPrice?pct(g):'–'}</b></div><div><span>Shares</span><b>${r.shares.toLocaleString('en-US')}</b></div>
+      <div><span>Trim at</span><b>${r2(r.trim)}</b></div><div><span>To trim</span><b>${pct(r.trim/r.price-1)}</b></div></div>
+      ${r.watch?`<div class="watch">${esc(r.watch)}</div>`:''}</div>`;
+  }).join('') || `<div class="card"><span class="nm">No holdings saved on this phone yet. Tap “Edit” to add them.</span></div>`;
+
+  const editRows = DATA.stocks.map(s=>{ const h=holdings[s.ticker]||{};
+    return `<div class="line"><b>${esc(s.ticker)}</b><input inputmode="numeric" data-t="${esc(s.ticker)}" data-f="shares" placeholder="Shares" value="${h.shares||''}"><input inputmode="decimal" data-t="${esc(s.ticker)}" data-f="buyPrice" placeholder="Buy price" value="${h.buyPrice||''}"></div>`; }).join('');
+
+  document.getElementById('app').innerHTML = `
+  <header><h1>PSX Value Tracker</h1><div class="sub">Prices as of ${esc(lastPrice)}${DATA.updated?' · refreshed '+esc(DATA.updated):''}</div>
+  <div class="kpis"><div><span>Portfolio</span><b>${money(value)}</b></div><div><span>Gain</span><b>${gain>=0?'+':''}${money(gain)}</b></div><div><span>Return</span><b>${cost?pct(gain/cost):'–'}</b></div></div></header>
+  <h2>Signals</h2><ul>${alerts.length?alerts.map(a=>`<li class="${a.kind}">${esc(a.text)}</li>`).join(''):'<li class="none">No signals right now.</li>'}</ul>
+  <h2>Your holdings <button id="toggle">${editing?'Close':'Edit'}</button></h2>
+  <div class="card edit ${editing?'open':''}"><div class="line hdr"><span></span><span>Shares</span><span>Buy price</span></div>${editRows}
+    <button class="save" id="save">Save on this phone</button>
+    <p class="note">Saved only on this phone, never on GitHub. Leave shares blank for stocks you don't hold.</p></div>
+  ${mismatch?`<p class="note">Your alert list on GitHub is [${esc(alertSet||'empty')}]; your holdings here are [${esc(heldSet)}]. Update "held" in data.json so trim/sell alerts match.</p>`:''}
+  ${holdCards}
+  <h2>Watchlist</h2><div class="tbl"><table><thead><tr><th>Stock</th><th class="num">Price</th><th class="num">FV</th><th class="num">Upside</th><th class="num">Buy ≤</th></tr></thead><tbody>
+  ${watch.map(r=>`<tr><td><b>${esc(r.ticker)}</b>${r.shariah==='yes'?'':' <small>'+esc(r.shariah||'?')+'</small>'}<br><span class="pill ${tone(r.signal)}">${esc(short(r.signal))}</span></td>
+    <td class="num">${r2(r.price)}</td><td class="num">${r2(r.fairValue)}</td><td class="num ${r.upside>=0?'up':'dn'}">${pct(r.upside)}</td><td class="num">${r2(r.buyZone)}</td></tr>`).join('')}
+  </tbody></table></div>
+  <footer>Estimates, not advice. Edit fair values in data.json on GitHub.</footer>`;
+
+  document.getElementById('toggle').onclick = () => { editing = !editing; render(); };
+  document.getElementById('save').onclick = () => {
+    const h = {};
+    document.querySelectorAll('.edit input').forEach(i => { const t=i.dataset.t; h[t]=h[t]||{}; h[t][i.dataset.f]=Number(i.value)||0; });
+    Object.keys(h).forEach(t => { if (!h[t].shares) delete h[t]; });
+    saveHoldings(h); editing = false; render();
+  };
+}
+
+fetch('data.json?t=' + Date.now()).then(r => r.json()).then(d => { DATA = d; render(); })
+  .catch(() => { document.getElementById('app').innerHTML = '<p class="note">Couldn’t load data.json. Check that it is in the same folder as this page.</p>'; });
+</script>
+</body>
+</html>
