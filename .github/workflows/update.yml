@@ -1,0 +1,125 @@
+name: Update PSX prices
+
+on:
+  schedule:
+    - cron: "30 12 * * 1-5"   # 5:30 pm Pakistan time, Mon-Fri
+  workflow_dispatch:          # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Fetch prices and check signals
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat > /tmp/update.mjs <<'EOF'
+          import fs from 'fs';
+          const TZ = 'Asia/Karachi';
+          const data = JSON.parse(fs.readFileSync('data.json', 'utf8'));
+          const statePath = 'state.json';
+          const state = fs.existsSync(statePath) ? JSON.parse(fs.readFileSync(statePath, 'utf8')) : { alertKeys: [], fetchWarned: false };
+          const ua = { 'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json,text/html' };
+          const ymd = d => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
+
+          async function fromEod(t) {
+            const r = await fetch('https://dps.psx.com.pk/timeseries/eod/' + t, { headers: ua });
+            if (!r.ok) return null;
+            let j; try { j = await r.json(); } catch { return null; }
+            const rows = Array.isArray(j) ? j : j && j.data;
+            if (!Array.isArray(rows)) return null;
+            let best = null;
+            for (const row of rows) {
+              if (!Array.isArray(row)) continue;
+              const ts = Number(row[0]), px = Number(row[1]);
+              if (ts > 0 && px > 0 && (!best || ts > best.ts)) best = { ts, px };
+            }
+            if (!best) return null;
+            return { price: best.px, date: ymd(new Date(best.ts < 1e12 ? best.ts * 1000 : best.ts)) };
+          }
+          async function fromPage(t) {
+            const r = await fetch('https://dps.psx.com.pk/company/' + t, { headers: ua });
+            if (!r.ok) return null;
+            const html = await r.text();
+            const m = html.match(/quote__close[^>]*>\s*(?:Rs\.?)?\s*([\d,]+(?:\.\d+)?)/i);
+            if (!m) return null;
+            const price = Number(m[1].replace(/,/g, ''));
+            if (!(price > 0)) return null;
+            let date = ymd(new Date());
+            const d = html.match(/quote__date[^>]*>\s*(?:As of\s*)?(?:\w{3},\s*)?(\w{3}\s+\d{1,2},\s*\d{4})/i);
+            if (d && !isNaN(new Date(d[1]))) date = ymd(new Date(d[1] + ' 12:00 UTC'));
+            return { price, date };
+          }
+          async function getPrice(t) {
+            for (const f of [fromEod, fromPage]) {
+              try { const q = await f(t); if (q) return q; } catch (e) { console.log(t, f.name, e.message); }
+            }
+            return null;
+          }
+
+          const failed = []; let updated = 0;
+          for (const s of data.stocks) {
+            const q = await getPrice(s.ticker);
+            if (!q || (s.price && Math.abs(q.price / s.price - 1) > 0.4)) { failed.push(s.ticker); console.log(s.ticker, 'FAILED'); continue; }
+            s.price = q.price; s.priceDate = q.date; updated++;
+            console.log(s.ticker, q.price, q.date);
+          }
+          if (updated) data.updated = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date()) + ' PKT';
+
+          // signals
+          const set = data.settings || {}; const bands = set.bands || { high: .4, medium: .25, low: .15 };
+          const held = new Set((data.held || []).map(x => x.toUpperCase()));
+          const r2 = n => (Math.round(n * 100) / 100).toLocaleString('en-US');
+          const pct = x => (x >= 0 ? '+' : '') + Math.round(x * 100) + '%';
+          const alerts = [];
+          for (const s of data.stocks) {
+            const fv = s.fairValue, p = s.price; if (!(fv > 0 && p > 0)) continue;
+            const band = bands[s.conviction] ?? bands.medium;
+            const trim = fv * (1 + band), second = fv * (1 + band + (set.secondTranche ?? .15)), buy = fv * (set.buyRatio ?? .8);
+            if (held.has(s.ticker)) {
+              if (p >= second) alerts.push({ key: s.ticker + ':sell2', text: `${s.ticker} at Rs ${r2(p)} is ${pct(p / fv - 1)} above fair value Rs ${r2(fv)}. Sell the second tranche (level Rs ${r2(second)}).` });
+              else if (p >= trim) alerts.push({ key: s.ticker + ':trim', text: `${s.ticker} at Rs ${r2(p)} is above its trim level Rs ${r2(trim)} (fair value Rs ${r2(fv)}). Consider trimming.` });
+              if (s.thesisFlag) alerts.push({ key: s.ticker + ':thesis', text: `${s.ticker} at Rs ${r2(p)} (fair value Rs ${r2(fv)}) has a thesis flag. Review the thesis.` });
+            } else if (s.shariah === 'yes' && p <= buy) {
+              alerts.push({ key: s.ticker + ':buy', text: `${s.ticker} at Rs ${r2(p)} is in the buy zone (<= Rs ${r2(buy)}, fair value Rs ${r2(fv)}).` });
+            }
+          }
+          const fresh = alerts.filter(a => !state.alertKeys.includes(a.key));
+          state.alertKeys = alerts.map(a => a.key);
+          const allFailed = updated === 0 && failed.length > 0;
+          if (allFailed && !state.fetchWarned) { fresh.unshift({ text: 'Price fetch from PSX failed for every stock today. Prices on the page are stale; you can type them into data.json by hand.' }); state.fetchWarned = true; }
+          if (!allFailed) state.fetchWarned = false;
+
+          if (fresh.length) {
+            const title = 'PSX signal: ' + fresh.map(a => a.text.split(' ')[0]).join(', ');
+            const body = fresh.map(a => '- ' + a.text).join('\n') + '\n\nAll current signals:\n' + (alerts.map(a => '- ' + a.text).join('\n') || '- none') + '\n\nEstimates, not advice.';
+            const r = await fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/issues`, {
+              method: 'POST',
+              headers: { Authorization: 'Bearer ' + process.env.GITHUB_TOKEN, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+              body: JSON.stringify({ title, body })
+            });
+            console.log('Alert issue:', r.status);
+          }
+          console.log(`Updated ${updated}; failed: ${failed.join(', ') || 'none'}; new alerts: ${fresh.length}`);
+          fs.writeFileSync('data.json', JSON.stringify(data, null, 2) + '\n');
+          fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + '\n');
+          EOF
+          node /tmp/update.mjs
+
+      - name: Save changes
+        run: |
+          git config user.name "psx-bot"
+          git config user.email "psx-bot@users.noreply.github.com"
+          git add data.json state.json
+          git diff --cached --quiet || git commit -m "Prices $(date -u +%F)"
+          git push
