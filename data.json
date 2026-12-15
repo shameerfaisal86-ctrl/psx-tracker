@@ -1,5 +1,5 @@
 {
-  "updated": "14 Dec 2026, 19:31 PKT",
+  "updated": "15 Dec 2026, 19:22 PKT",
   "settings": {
     "buyRatio": 0.8,
     "bands": {
@@ -24,8 +24,8 @@
       "fvLow": 300,
       "fvHigh": 375,
       "dps": 0,
-      "price": 302.98,
-      "priceDate": "2026-12-14",
+      "price": 304.59,
+      "priceDate": "2026-12-15",
       "thesisFlag": false,
       "latestResult": "9M 2026 underlying profit up ~27% ex one-offs; Q3 EPS ~Rs 9.5.",
       "watch": "EPCL stake sale to Lotte; EOGM 24 Dec 2026; sum-of-parts needs refreshing."
@@ -40,8 +40,8 @@
       "fvLow": 108,
       "fvHigh": 123,
       "dps": 2,
-      "price": 118.95,
-      "priceDate": "2026-12-14",
+      "price": 119.08,
+      "priceDate": "2026-12-15",
       "thesisFlag": false,
       "latestResult": "9M 2026 EPS Rs 5.93, up 14%; standalone profit down 17%.",
       "watch": "Margin squeeze, finance costs doubled, insider selling."
@@ -56,8 +56,8 @@
       "fvLow": 480,
       "fvHigh": 540,
       "dps": 5,
-      "price": 417.02,
-      "priceDate": "2026-12-14",
+      "price": 419.3,
+      "priceDate": "2026-12-15",
       "thesisFlag": false,
       "latestResult": "Q1 FY27 consolidated EPS Rs 14.76, down 2% YoY; standalone up 17%.",
       "watch": "Weak dividend (~1%); cement demand recovery in FY27."
@@ -72,8 +72,8 @@
       "fvLow": 535,
       "fvHigh": 600,
       "dps": 60,
-      "price": 577.71,
-      "priceDate": "2026-12-14",
+      "price": 578.39,
+      "priceDate": "2026-12-15",
       "thesisFlag": false,
       "latestResult": "9M 2026 EPS Rs 48.77, up 13%; Q3 dividend Rs 18.50.",
       "watch": "Gas pricing; dividend ~Rs 60/yr."
@@ -88,8 +88,8 @@
       "fvLow": 500,
       "fvHigh": 560,
       "dps": 32,
-      "price": 540.13,
-      "priceDate": "2026-12-14",
+      "price": 540.88,
+      "priceDate": "2026-12-15",
       "thesisFlag": false,
       "latestResult": "9M 2026 EPS Rs 41.35, up 10%; Q3 dividend Rs 8.",
       "watch": "Falling rates squeezing margins."
@@ -104,8 +104,8 @@
       "fvLow": 200,
       "fvHigh": 260,
       "dps": 20,
-      "price": 210.63,
-      "priceDate": "2026-12-14",
+      "price": 209.96,
+      "priceDate": "2026-12-15",
       "thesisFlag": false,
       "latestResult": "Q1 FY27 EPS Rs 9.86, up 10%; Rs 5 dividend.",
       "watch": "Contract expiries; associate dividend flows."
@@ -120,8 +120,8 @@
       "fvLow": 585,
       "fvHigh": 720,
       "dps": 31,
-      "price": 695.01,
-      "priceDate": "2026-12-14",
+      "price": 698.73,
+      "priceDate": "2026-12-15",
       "thesisFlag": false,
       "latestResult": "Q1 FY27 EPS Rs 18.13, up 39%.",
       "watch": "Oil price, tax rate normalising, circular debt."
@@ -136,8 +136,8 @@
       "fvLow": 1350,
       "fvHigh": 1800,
       "dps": 70,
-      "price": 1303.61,
-      "priceDate": "2026-12-14",
+      "price": 1259.48,
+      "priceDate": "2026-12-15",
       "thesisFlag": false,
       "latestResult": "Q1 FY27 EPS Rs 66.77, down 9%; dividend cut to Rs 5.",
       "watch": "Single partner (Great Wall); auto duties; Q2 SUV volumes."
@@ -152,8 +152,8 @@
       "fvLow": 25,
       "fvHigh": 32,
       "dps": 3,
-      "price": 29.56,
-      "priceDate": "2026-12-14",
+      "price": 29.57,
+      "priceDate": "2026-12-15",
       "thesisFlag": false,
       "latestResult": "Q1 FY27 EPS Rs 0.91, up 17% on exports.",
       "watch": "Q2 EPS >= Rs 0.9 confirms recovery; dividend below Rs 3 = thesis break."
