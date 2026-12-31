@@ -1,6 +1,4 @@
 {
-  "alertKeys": [
-    "LUCK:buy"
-  ],
+  "alertKeys": [],
   "fetchWarned": false
 }
